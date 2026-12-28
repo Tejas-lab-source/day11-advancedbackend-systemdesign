@@ -1,0 +1,26 @@
+{
+  "name": "day11-kafka-news-pipeline",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "backend",
+    "frontend"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "docker compose up --build",
+    "demo": "node backend/scripts/demo.ts",
+    "dev:kafka": "docker compose up -d --wait kafka",
+    "dev:backend": "npm run dev -w backend",
+    "dev:frontend": "npm run dev -w frontend",
+    "build": "npm run build -w frontend",
+    "typecheck": "npm run typecheck --workspaces",
+    "test": "npm test -w backend",
+    "test:kafka": "npm run test:kafka -w backend"
+  },
+  "allowScripts": {
+    "@confluentinc/kafka-javascript@1.11.1": true
+  }
+}
