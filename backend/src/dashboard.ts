@@ -92,17 +92,17 @@ export class Dashboard {
         ['live-feed', groupIdOf('live-feed'), [config.topics.enriched, config.topics.trending]],
       ];
       if (this.replayGroupId) roles.push(['replay', this.replayGroupId, [config.topics.raw]]);
-      const [groups, topics] = await Promise.all([
-        Promise.all(roles.map(([role, groupId, names]) => this.groupView(role, groupId, names))),
-        this.monitor.topics(Object.values(config.topics)),
-      ]);
+      // Leaders first: when a broker dies, this still works while other questions time out.
+      this.state.topics = await this.monitor.topics(Object.values(config.topics));
+      const states = await this.monitor.groupStates();
+      const groups = await Promise.all(roles.map(([role, groupId, names]) =>
+        this.groupView(role, groupId, names, states.get(groupId) ?? 'Empty')));
       this.state.groups = groups;
-      this.state.topics = topics;
       this.state.lagHistory = [...this.state.lagHistory, { time: Date.now(), lag: groups[0]!.lag }].slice(-HISTORY_LENGTH);
       this.checkReplay(groups.find((group) => group.role === 'replay'));
       this.state.kafkaUp = true;
     } catch (error) {
-      if (this.state.kafkaUp) this.addEvent('KAFKA', `Kafka does not answer: ${errorText(error)}`);
+      if (this.state.kafkaUp) this.addEvent('KAFKA', `a broker does not answer: ${errorText(error)}`);
       log('KAFKA', `could not read offsets: ${errorText(error)}`);
       this.state.kafkaUp = false;
     }
@@ -117,18 +117,11 @@ export class Dashboard {
     }
   }
 
-  private async groupView(role: Role, groupId: string, topics: string[]): Promise<GroupView> {
-    const { state, members } = await this.monitor.groupInfo(groupId);
-    const rows = await this.monitor.partitionRows(groupId, topics, members);
-    const managed = this.manager.inGroup(groupId);
-    const partitionsOf = (id: string) => members.find((member) => member.clientId === id)?.partitions ?? [];
-    const consumers: ConsumerView[] = [
-      ...managed.map(({ id, child, status }) => ({ id, pid: child.pid ?? null, status, partitions: partitionsOf(id) })),
-      // Kafka still counts these as members, but their process no longer exists.
-      ...members
-        .filter((member) => !managed.some(({ id }) => id === member.clientId))
-        .map((member) => ({ id: member.clientId, pid: null, status: 'ghost' as const, partitions: member.partitions })),
-    ];
+  private async groupView(role: Role, groupId: string, topics: string[], state: string): Promise<GroupView> {
+    const rows = await this.monitor.partitionRows(groupId, topics, (name) => this.manager.ownerOf(groupId, name));
+    const consumers = this.manager.inGroup(groupId).map(({ id, child, status, partitions }): ConsumerView => ({
+      id, status, partitions: [...partitions].sort(), pid: status === 'ghost' ? null : (child.pid ?? null),
+    }));
     return { groupId, role, state, lag: totalLag(rows), rows, consumers };
   }
 

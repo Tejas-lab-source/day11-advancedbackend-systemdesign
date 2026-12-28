@@ -2,9 +2,26 @@ import { KafkaJS } from '@confluentinc/kafka-javascript';
 import { config } from './config.ts';
 import { errorText, log, sleep } from './log.ts';
 
+const QUIET_MS = 5000;
+let lastProblem = 0;
+
+// The client reports every failed connection attempt. One short line per 5 seconds is enough for us.
+const logger: KafkaJS.Logger = {
+  info: () => {},
+  debug: () => {},
+  warn: () => {},
+  error: (message) => {
+    if (Date.now() - lastProblem < QUIET_MS) return;
+    lastProblem = Date.now();
+    log('KAFKA', `client problem: ${message}`);
+  },
+  namespace: () => logger,
+  setLogLevel: () => {},
+};
+
 export function createKafka(clientId: string) {
   return new KafkaJS.Kafka({
-    kafkaJS: { clientId, brokers: config.brokers, logLevel: KafkaJS.logLevel.ERROR },
+    kafkaJS: { clientId, brokers: config.brokers, logger, logLevel: KafkaJS.logLevel.ERROR },
   });
 }
 

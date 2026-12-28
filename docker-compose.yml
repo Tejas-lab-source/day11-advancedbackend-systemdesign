@@ -42,7 +42,7 @@ services:
       KAFKA_BROKERS: kafka:29092
       REPLICATION_FACTOR: 1
       NEWS_PER_SECOND: ${NEWS_PER_SECOND:-28}
-      ENRICH_WORK_MS: ${ENRICH_WORK_MS:-75}
+      ENRICH_WORK_MS: ${ENRICH_WORK_MS:-70}
     depends_on:
       kafka:
         condition: service_healthy

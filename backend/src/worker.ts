@@ -30,7 +30,8 @@ process.on('SIGINT', () => {}); // Ctrl+C also reaches this process; the server 
 process.on('disconnect', () => process.exit(0)); // the server is gone, so there is no one to report to
 
 try {
-  const stop = await runConsumer(clientId, groupId, await createService(), report);
+  const stop = await runConsumer(clientId, groupId, await createService(), report, (partitions) =>
+    send({ type: 'partitions', partitions }));
   process.on('message', async (message) => {
     if (message !== 'stop') return;
     await stop();

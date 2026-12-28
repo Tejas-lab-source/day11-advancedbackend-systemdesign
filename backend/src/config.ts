@@ -19,7 +19,7 @@ export const config = {
 
   newsPerSecond: num('NEWS_PER_SECOND', 28),
   // Simulated work. It gives each enrichment consumer a limited speed, so lag becomes visible.
-  enrichWorkMs: num('ENRICH_WORK_MS', 75),
+  enrichWorkMs: num('ENRICH_WORK_MS', 70),
   // Simulated work for the replay, so we can watch it move. With 0 it finishes too fast to see.
   replayWorkMs: num('REPLAY_WORK_MS', 2),
   trendingWindowMs: num('TRENDING_WINDOW_MS', 60_000),

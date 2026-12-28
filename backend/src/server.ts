@@ -16,7 +16,8 @@ const STREAM_ROLES: Role[] = ['enrichment', 'trending', 'live-feed'];
 const admin = await connectAdmin('dashboard-admin');
 const manager = new ConsumerManager();
 const producer = new NewsProducer();
-const dashboard = new Dashboard(manager, new KafkaMonitor(admin), producer);
+const monitor = new KafkaMonitor(admin);
+const dashboard = new Dashboard(manager, monitor, producer);
 const browsers = new Set<Response>();
 
 const app = express();
@@ -49,7 +50,7 @@ app.post('/api/producer', (req, res) => {
 app.post('/api/groups/:role/consumers', (req, res) => {
   const role = STREAM_ROLES.find((name) => name === req.params.role);
   if (!role) return void res.status(404).json({ error: 'Unknown group' });
-  if (manager.inGroup(groupIdOf(role)).length >= config.maxConsumersPerGroup) {
+  if (manager.aliveInGroup(groupIdOf(role)).length >= config.maxConsumersPerGroup) {
     return void res.status(409).json({ error: `This demo allows ${config.maxConsumersPerGroup} consumers per group` });
   }
   res.status(201).json({ id: manager.add(role).id });
@@ -58,7 +59,8 @@ app.post('/api/groups/:role/consumers', (req, res) => {
 // mode=stop is a clean goodbye, mode=crash kills the process.
 app.delete('/api/consumers/:id', async (req, res) => {
   const { id } = req.params;
-  if (!manager.consumers.has(id)) return void res.status(404).json({ error: 'Unknown consumer' });
+  const consumer = manager.consumers.get(id);
+  if (!consumer || consumer.status === 'ghost') return void res.status(404).json({ error: 'Unknown consumer' });
   if (req.query.mode === 'crash') await manager.crash(id);
   else await manager.stop(id);
   res.json({ id });
@@ -71,6 +73,7 @@ async function removeReplay() {
   if (!groupId) return;
   await Promise.all(manager.inGroup(groupId).map(({ id }) => manager.stop(id)));
   dashboard.startReplay(null);
+  await monitor.forgetGroup(groupId);
   // Only the bookmark of this group is deleted. The events stay in the topic.
   await admin.deleteGroups([groupId]).catch((error) => log('REPLAY', `could not delete ${groupId}: ${errorText(error)}`));
 }

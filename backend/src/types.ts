@@ -29,14 +29,14 @@ export interface TrendingUpdate {
 
 export type Role = 'enrichment' | 'trending' | 'live-feed' | 'replay';
 
-/** "ghost" = the process is gone, but Kafka still lists it as a member of the group. */
+/** "ghost" = the process died without a goodbye, and Kafka still waits for its heartbeat. */
 export type ConsumerStatus = 'starting' | 'running' | 'stopping' | 'ghost';
 
 export interface ConsumerView {
   id: string;
   pid: number | null;
   status: ConsumerStatus;
-  partitions: string[]; // for example ["raw-news/0"], as reported by Kafka
+  partitions: string[]; // for example ["raw-news/0"], as assigned by Kafka
 }
 
 export interface PartitionRow {
@@ -97,6 +97,7 @@ export interface DashboardState {
 export type WorkerMessage =
   | { type: 'ready' }
   | { type: 'event'; tag: string; text: string }
+  | { type: 'partitions'; partitions: string[] } // everything this consumer owns now
   | { type: 'article'; article: EnrichedArticle }
   | { type: 'trending'; update: TrendingUpdate }
   | { type: 'replay'; progress: ReplayProgress };

@@ -27,6 +27,7 @@ export async function runConsumer(
   groupId: string,
   service: Service,
   report: (tag: string, text: string) => void,
+  onOwnedChanged: (partitions: string[]) => void,
 ) {
   const tracker = new OffsetTracker();
   const owned = new Set<string>();
@@ -61,6 +62,7 @@ export async function runConsumer(
       const names = partitions.map((p) => `${p.topic}/${p.partition}`);
       if (event.code === ASSIGN_PARTITIONS) {
         names.forEach((name) => owned.add(name));
+        onOwnedChanged([...owned]);
         if (names.length > 0) report('REBALANCE', `${clientId} got ${names.join(', ')}`);
         else if (owned.size === 0) report('REBALANCE', `${clientId} joined, but no partition is free right now`);
         return;
@@ -71,6 +73,7 @@ export async function runConsumer(
         service.onPartitionLost?.(topic, partition);
       }
       names.forEach((name) => owned.delete(name));
+      onOwnedChanged([...owned]);
       if (names.length > 0) report('REBALANCE', `${clientId} gave up ${names.join(', ')}`);
     },
   });
