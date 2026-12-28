@@ -35,7 +35,12 @@ const printOwners = (g: GroupView) =>
   g.rows.forEach((row) => say(`  partition ${row.partition}: lag ${String(row.lag).padStart(4)}  owner ${row.owner ?? '-'}`));
 
 async function run() {
+  await waitFor('first numbers from Kafka', (s) => s.groups.length > 0);
   say('1. Everything healthy');
+  // Someone may have clicked around before, so first go back to exactly 3 consumers.
+  const alive = group(await getState(), 'enrichment').consumers.filter((c) => c.status !== 'ghost');
+  for (const extra of alive.slice(3)) await call('DELETE', `/api/consumers/${extra.id}?mode=stop`);
+  for (let i = alive.length; i < 3; i++) await call('POST', '/api/groups/enrichment/consumers');
   await waitFor('stable group with 3 consumers', (s) => {
     const g = group(s, 'enrichment');
     return g?.state === 'Stable' && g.consumers.length === 3 && g.rows.every((row) => row.owner) && g.lag < 35;
