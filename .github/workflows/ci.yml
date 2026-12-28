@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build
+      - name: Unit tests
+        run: npm test
+      - name: Failure tests against a real Kafka broker
+        run: |
+          npm run dev:kafka
+          npm run test:kafka
+
+  demo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Start everything, the same way as on a laptop
+        run: docker compose up --build -d --wait
+      - name: Run the failure demo
+        run: docker compose exec -T app node backend/scripts/demo.ts
+      - name: Show logs if something failed
+        if: failure()
+        run: docker compose logs --tail 200
